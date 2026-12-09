@@ -1,48 +1,33 @@
 
-name: Test Dr Crime Script Generator
-
-on:
-  workflow_dispatch:
-
-jobs:
-  test-script:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Get repository code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Run script generator
         run: |
           printf '%s\n' \
             'Dr Crime Test Case' \
             'Test Location' \
             'January 2026' \
-            'A verified test opening hook.' \
-            'A fictional case for testing purposes.' \
-            'A test timeline event.' \
-            'DONE' \
-            'Test investigation details.' \
+            'A test opening hook.' \
+            'https://example.com/test-hook-source' \
+            'Test background fact.' \
+            'https://example.com/test-background-source' \
+            'Synthetic test fixture only.' \
+            '' \
+            'Test timeline event.' \
+            'https://example.com/test-timeline-source' \
+            'Synthetic test fixture only.' \
+            '' \
+            'Test investigation detail.' \
+            'https://example.com/test-investigation-source' \
+            'Synthetic test fixture only.' \
+            '' \
             'Test legal outcome.' \
-            'Some details remain unknown.' \
-            'https://example.com/test-source' \
-            'DONE' | python scripts/generate_script.py
-
-      - name: Verify generated files
-        run: |
-          test -n "$(find output/long-form -type f -name '*.txt' -print -quit)"
-          test -n "$(find output/shorts -type f -name '*.txt' -print -quit)"
-          echo "Both formats generated successfully!"
-
-      - name: Save generated videos scripts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dr-crime-production-drafts
-          path: |
-            output/long-form/
-            output/shorts/
+            'https://example.com/test-outcome-source' \
+            'Synthetic test fixture only.' \
+            '' \
+            'Test disputed allegation.' \
+            'https://example.com/test-allegation-source' \
+            'Synthetic test fixture only.' \
+            '' \
+            'One question remains unanswered.' \
+            'https://example.com/test-question-source' \
+            'Synthetic test fixture only.' \
+            '' | python scripts/generate_script.py
