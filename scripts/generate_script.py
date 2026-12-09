@@ -7,48 +7,98 @@ LONG = Path("output/long-form")
 SHORTS = Path("output/shorts")
 
 
-def ask(question):
-    return input(question).strip() or "Not confirmed"
+def ask(question, default="Not supplied"):
+    value = input(question).strip()
+    return value or default
 
 
-def collect_list(question):
-    print(question)
-    print("Type DONE when finished.")
+def collect_evidence(section):
+    print(f"\n{section}")
+    print("Enter one item at a time. Leave claim blank to finish.")
     items = []
+
     while True:
-        item = input("> ").strip()
-        if item.upper() == "DONE":
+        claim = input("Claim/detail: ").strip()
+        if not claim:
             break
-        if item:
-            items.append(item)
+
+        source = input("Source URL or publication: ").strip()
+        if not source:
+            print("Skipped: a source is required.")
+            continue
+
+        note = input("Attribution/qualification (optional): ").strip()
+
+        items.append({
+            "claim": claim,
+            "source": source,
+            "note": note
+        })
+
     return items
 
 
-def generate():
-    print("\n===== DR CRIME FACTORY =====")
+def format_items(items):
+    if not items:
+        return "No sourced information supplied."
 
-    title = ask("Case title: ")
+    result = []
+    for i, item in enumerate(items, 1):
+        result.append(
+            f"{i}. {item['claim']}\n"
+            f"   Qualification: {item['note'] or 'None supplied'}\n"
+            f"   Source: {item['source']}"
+        )
+
+    return "\n\n".join(result)
+
+
+def narration(items):
+    if not items:
+        return "No sourced information supplied."
+
+    return "\n".join(
+        f"- {item['claim']}"
+        for item in items
+    )
+
+
+def safe_filename(title):
+    name = re.sub(r"[^A-Za-z0-9_-]+", "_", title)
+    return name.strip("_") or "dr_crime_case"
+
+
+def generate():
+    print("\n===== DR CRIME VIDEO FACTORY =====")
+
+    title = ask("Case title: ", "Untitled case")
     location = ask("Location: ")
     date = ask("Incident date: ")
-    hook = ask("Verified opening hook: ")
-    background = ask("Case background: ")
-    timeline = collect_list("Enter verified timeline events:")
-    investigation = ask("Investigation details: ")
-    outcome = ask("Legal outcome or current status: ")
-    unknown = ask("What remains unknown?")
-    sources = collect_list("Enter research sources:")
 
-    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", title)
+    print("\nOPENING HOOK")
+    hook = ask("Sourced opening statement: ")
+    hook_source = ask("Hook source: ")
+
+    if hook == "Not supplied" or hook_source == "Not supplied":
+        print("A sourced opening hook is required.")
+        return
+
+    background = collect_evidence("CASE BACKGROUND")
+    timeline = collect_evidence("CHRONOLOGICAL EVENTS")
+    investigation = collect_evidence("INVESTIGATION")
+    outcome = collect_evidence("LEGAL OUTCOME / CURRENT STATUS")
+    allegations = collect_evidence("ALLEGATIONS AND DISPUTED CLAIMS")
+    unknowns = collect_evidence("UNANSWERED QUESTIONS")
 
     LONG.mkdir(parents=True, exist_ok=True)
     SHORTS.mkdir(parents=True, exist_ok=True)
 
-    events = "\n".join(
-        f"{i}. {event}"
-        for i, event in enumerate(timeline, 1)
-    ) or "No verified timeline supplied."
+    filename = safe_filename(title)
 
-    references = "\n".join(sources) or "No sources supplied."
+    all_items = (
+        background + timeline + investigation
+        + outcome + allegations + unknowns
+    )
 
     long_script = f"""
 DR CRIME — LONG-FORM DOCUMENTARY
@@ -57,52 +107,72 @@ CASE: {title}
 LOCATION: {location}
 DATE: {date}
 
+EDITORIAL NOTE:
+This draft uses supplied research. It is not
+independently fact-checked.
+
 1. OPENING HOOK
 
 {hook}
 
+HOOK SOURCE:
+{hook_source}
+
 2. CASE BACKGROUND
 
-{background}
+{narration(background)}
 
 3. CHRONOLOGICAL TIMELINE
 
-{events}
+{narration(timeline)}
 
 4. THE INVESTIGATION
 
-{investigation}
+{narration(investigation)}
 
 5. THE OUTCOME
 
-{outcome}
+{narration(outcome)}
 
-6. UNANSWERED QUESTIONS
+6. ALLEGATIONS AND DISPUTED CLAIMS
 
-{unknown}
+{format_items(allegations)}
 
-7. CONCLUSION
+Never present allegations as established facts.
 
-This is what the supplied evidence establishes
-about {title}. What do you think remains the
-most important unanswered question?
+7. UNANSWERED QUESTIONS
+
+{format_items(unknowns)}
+
+8. CONCLUSION
+
+The available evidence establishes only what
+the cited sources support. Important unanswered
+questions should remain clearly identified.
 
 RESEARCH SOURCES
 
-{references}
+{format_items(all_items)}
 
 EDITORIAL CHECK:
 - Verify every factual claim.
+- Check names, dates and locations.
 - Attribute allegations correctly.
-- Check dates and names.
-- Acknowledge uncertainty.
-- Do not invent dialogue or events.
+- Acknowledge conflicting evidence.
+- Do not invent dialogue, motives or events.
+- Avoid unnecessary graphic details.
+- Preserve uncertainty.
 
 Generated: {datetime.now().date()}
 
-This is a research-based draft, not independently
-fact-checked AI narration.
+This is a research-organizing draft, not
+independently fact-checked narration.
 """
+
+    short_items = (
+        background[:1] + timeline[:3]
+        + investigation[:1] + outcome[:1]
+    )
 
     short_script = f"""
 DR CRIME — YOUTUBE SHORT
@@ -112,41 +182,37 @@ CASE: {title}
 HOOK:
 {hook}
 
-BACKGROUND:
-{background}
+BACKGROUND AND KEY EVENTS:
 
-KEY EVENTS:
-{events}
+{narration(short_items)}
 
-INVESTIGATION:
-{investigation}
+WHAT REMAINS UNKNOWN?
 
-OUTCOME:
-{outcome}
-
-UNANSWERED QUESTION:
-{unknown}
+{narration(unknowns[:1])}
 
 FOLLOW DR CRIME FOR MORE
 TRUE CRIME DOCUMENTARIES.
 
 SOURCES:
-{references}
 
-Verify all facts before publishing.
+{format_items(short_items)}
+
+Verify every claim before publishing.
+Preserve attribution and important context.
 """
 
-    (LONG / f"{safe}_documentary.txt").write_text(
+    (LONG / f"{filename}_documentary.txt").write_text(
         long_script, encoding="utf-8"
     )
 
-    (SHORTS / f"{safe}_short.txt").write_text(
+    (SHORTS / f"{filename}_short.txt").write_text(
         short_script, encoding="utf-8"
     )
 
     print("\nSUCCESS!")
-    print("Long-form documentary draft created.")
+    print("Long-form documentary created.")
     print("YouTube Shorts draft created.")
+    print("Remember: the program does not independently verify facts.")
 
 
 if __name__ == "__main__":
