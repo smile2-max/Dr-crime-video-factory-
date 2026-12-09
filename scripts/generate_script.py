@@ -1,158 +1,153 @@
 
 from pathlib import Path
+import re
 from datetime import datetime
 
-OUTPUT_DIR = Path("output/long-form")
+LONG = Path("output/long-form")
+SHORTS = Path("output/shorts")
 
 
-def collect_case_details():
-    print("\n===== DR CRIME SCRIPT GENERATOR =====\n")
+def ask(question):
+    return input(question).strip() or "Not confirmed"
 
-    title = input("Case title: ").strip()
-    location = input("Location: ").strip()
-    date = input("Date of incident: ").strip()
 
-    print("\nEnter the verified case facts.")
-    print("Type DONE when you have finished.\n")
-
-    facts = []
-
+def collect_list(question):
+    print(question)
+    print("Type DONE when finished.")
+    items = []
     while True:
-        fact = input("Fact: ").strip()
-
-        if fact.upper() == "DONE":
+        item = input("> ").strip()
+        if item.upper() == "DONE":
             break
-
-        if fact:
-            facts.append(fact)
-
-    print("\nEnter your research sources.")
-    print("Type DONE when finished.\n")
-
-    sources = []
-
-    while True:
-        source = input("Source (URL or reference): ").strip()
-
-        if source.upper() == "DONE":
-            break
-
-        if source:
-            sources.append(source)
-
-    return title, location, date, facts, sources
+        if item:
+            items.append(item)
+    return items
 
 
-def create_documentary(title, location, date, facts, sources):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+def generate():
+    print("\n===== DR CRIME FACTORY =====")
 
-    safe_title = "".join(
-        c if c.isalnum() or c in "-_ " else ""
-        for c in title
-    ).strip().replace(" ", "_")
+    title = ask("Case title: ")
+    location = ask("Location: ")
+    date = ask("Incident date: ")
+    hook = ask("Verified opening hook: ")
+    background = ask("Case background: ")
+    timeline = collect_list("Enter verified timeline events:")
+    investigation = ask("Investigation details: ")
+    outcome = ask("Legal outcome or current status: ")
+    unknown = ask("What remains unknown?")
+    sources = collect_list("Enter research sources:")
 
-    if not safe_title:
-        safe_title = "untitled_case"
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", title)
 
-    filename = OUTPUT_DIR / f"{safe_title}.txt"
+    LONG.mkdir(parents=True, exist_ok=True)
+    SHORTS.mkdir(parents=True, exist_ok=True)
 
-    script = f"""
-DR CRIME
-TRUE CRIME DOCUMENTARY
+    events = "\n".join(
+        f"{i}. {event}"
+        for i, event in enumerate(timeline, 1)
+    ) or "No verified timeline supplied."
+
+    references = "\n".join(sources) or "No sources supplied."
+
+    long_script = f"""
+DR CRIME — LONG-FORM DOCUMENTARY
 
 CASE: {title}
 LOCATION: {location}
 DATE: {date}
 
-================================
 1. OPENING HOOK
-================================
 
-Begin with a compelling, verified detail
-that makes the viewer want to understand
-what happened.
+{hook}
 
-================================
 2. CASE BACKGROUND
-================================
 
-Introduce the people involved, the location
-and the circumstances before the incident.
+{background}
 
-================================
-3. THE TIMELINE
-================================
+3. CHRONOLOGICAL TIMELINE
 
-Present the verified events in chronological
-order. Do not invent missing details.
+{events}
 
-================================
 4. THE INVESTIGATION
-================================
 
-Explain what investigators discovered,
-what evidence was reported and how the
-case developed.
+{investigation}
 
-================================
 5. THE OUTCOME
-================================
 
-Explain the confirmed legal outcome or
-current status of the case.
+{outcome}
 
-================================
-6. CONCLUSION
-================================
+6. UNANSWERED QUESTIONS
 
-End with a thoughtful conclusion and
-a question that encourages discussion.
+{unknown}
 
-================================
-VERIFIED CASE FACTS
-================================
+7. CONCLUSION
 
+This is what the supplied evidence establishes
+about {title}. What do you think remains the
+most important unanswered question?
+
+RESEARCH SOURCES
+
+{references}
+
+EDITORIAL CHECK:
+- Verify every factual claim.
+- Attribute allegations correctly.
+- Check dates and names.
+- Acknowledge uncertainty.
+- Do not invent dialogue or events.
+
+Generated: {datetime.now().date()}
+
+This is a research-based draft, not independently
+fact-checked AI narration.
 """
 
-    for number, fact in enumerate(facts, 1):
-        script += f"{number}. {fact}\n"
+    short_script = f"""
+DR CRIME — YOUTUBE SHORT
 
-    script += "\n================================\n"
-    script += "RESEARCH SOURCES\n"
-    script += "================================\n\n"
+CASE: {title}
 
-    for number, source in enumerate(sources, 1):
-        script += f"{number}. {source}\n"
+HOOK:
+{hook}
 
-    script += """
-================================
-EDITORIAL CHECK
-================================
+BACKGROUND:
+{background}
 
-[ ] Facts checked against reliable sources
-[ ] Allegations identified as allegations
-[ ] Uncertainty clearly acknowledged
-[ ] No invented dialogue or events
-[ ] Legal outcome accurately described
-[ ] Visuals and music properly licensed
+KEY EVENTS:
+{events}
 
-NOTE:
-This is a documentary outline, not a finished
-AI-generated narration script.
+INVESTIGATION:
+{investigation}
+
+OUTCOME:
+{outcome}
+
+UNANSWERED QUESTION:
+{unknown}
+
+FOLLOW DR CRIME FOR MORE
+TRUE CRIME DOCUMENTARIES.
+
+SOURCES:
+{references}
+
+Verify all facts before publishing.
 """
 
-    filename.write_text(script, encoding="utf-8")
+    (LONG / f"{safe}_documentary.txt").write_text(
+        long_script, encoding="utf-8"
+    )
 
-    print(f"\nDocumentary outline saved to: {filename}")
+    (SHORTS / f"{safe}_short.txt").write_text(
+        short_script, encoding="utf-8"
+    )
 
-
-def main():
-    details = collect_case_details()
-    create_documentary(*details)
-
-    print("\nDr Crime script preparation completed!")
-    print("Remember to verify every claim before publishing.")
+    print("\nSUCCESS!")
+    print("Long-form documentary draft created.")
+    print("YouTube Shorts draft created.")
 
 
 if __name__ == "__main__":
-    main()
+    generate()
