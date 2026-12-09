@@ -19,20 +19,30 @@ jobs:
 
       - name: Run script generator
         run: |
-          mkdir -p output/long-form
-
           printf '%s\n' \
             'Dr Crime Test Case' \
             'Test Location' \
             'January 2026' \
-            'A fictional case for testing.' \
-            'The investigation is being tested.' \
+            'A verified test opening hook.' \
+            'A fictional case for testing purposes.' \
+            'A test timeline event.' \
             'DONE' \
+            'Test investigation details.' \
+            'Test legal outcome.' \
+            'Some details remain unknown.' \
             'https://example.com/test-source' \
             'DONE' | python scripts/generate_script.py
 
-      - name: Save generated documentary
+      - name: Verify generated files
+        run: |
+          test -n "$(find output/long-form -type f -name '*.txt' -print -quit)"
+          test -n "$(find output/shorts -type f -name '*.txt' -print -quit)"
+          echo "Both formats generated successfully!"
+
+      - name: Save generated videos scripts
         uses: actions/upload-artifact@v4
         with:
-          name: dr-crime-test-documentary
-          path: output/long-form/
+          name: dr-crime-production-drafts
+          path: |
+            output/long-form/
+            output/shorts/
