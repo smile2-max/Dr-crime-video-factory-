@@ -27,26 +27,50 @@ jobs:
             'https://example.com/test-hook-source' \
             'Test background fact.' \
             'https://example.com/test-background-source' \
+            'Dr Crime Test Fixture' \
+            '2026-12-10' \
+            'confirmed' \
+            '' \
             'Synthetic test fixture only.' \
             '' \
             'Test timeline event.' \
             'https://example.com/test-timeline-source' \
+            'Dr Crime Test Fixture' \
+            '2026-12-10' \
+            'confirmed' \
+            '' \
             'Synthetic test fixture only.' \
             '' \
             'Test investigation detail.' \
             'https://example.com/test-investigation-source' \
+            'Dr Crime Test Fixture' \
+            '2026-12-10' \
+            'unverified' \
+            '' \
             'Synthetic test fixture only.' \
             '' \
             'Test legal outcome.' \
             'https://example.com/test-outcome-source' \
+            'Dr Crime Test Fixture' \
+            '2026-12-10' \
+            'confirmed' \
+            '' \
             'Synthetic test fixture only.' \
             '' \
             'Test disputed allegation.' \
             'https://example.com/test-allegation-source' \
+            'Dr Crime Test Fixture' \
+            '2026-12-10' \
+            'allegation' \
+            '' \
             'Synthetic test fixture only.' \
             '' \
             'One question remains unanswered.' \
             'https://example.com/test-question-source' \
+            'Dr Crime Test Fixture' \
+            '2026-12-10' \
+            'unverified' \
+            '' \
             'Synthetic test fixture only.' \
             '' | python scripts/generate_script.py
 
