@@ -35,22 +35,21 @@ def tavily_request(endpoint, payload, api_key):
 
     try:
         with urlopen(request, timeout=90) as response:
-            return json.loads(response.read().decode("utf-8"))
-
+            body = response.read().decode("utf-8")
+            return json.loads(body)
     except HTTPError as error:
         details = error.read().decode("utf-8", errors="replace")
         raise RuntimeError(
             f"Tavily HTTP {error.code}: {details[:1000]}"
-        )
-
+        ) from error
     except URLError as error:
-        raise RuntimeError(f"Network error: {error}")
-
-    except TimeoutError:
-        raise RuntimeError("Tavily request timed out.")
-
-    except json.JSONDecodeError:
-        raise RuntimeError("Tavily returned an invalid JSON response.")
+        raise RuntimeError(f"Network error: {error}") from error
+    except TimeoutError as error:
+        raise RuntimeError("Tavily request timed out.") from error
+    except json.JSONDecodeError as error:
+        raise RuntimeError(
+            "Tavily returned an invalid JSON response."
+        ) from error
 
 
 def build_queries(case, location, year):
@@ -93,8 +92,8 @@ def search_case(case, location, year, api_key):
             "request_id": response.get("request_id"),
         })
 
-        for result in response.get("results", []):
-            url = result.get("url", "").strip()
+        for result in response.get("results") or []:
+            url = (result.get("url") or "").strip()
 
             if not url.startswith(("https://", "http://")):
                 continue
@@ -103,7 +102,7 @@ def search_case(case, location, year, api_key):
                 collected[url] = {
                     "title": result.get("title") or "Untitled source",
                     "url": url,
-                    "search_excerpt": result.get("content", ""),
+                    "search_excerpt": result.get("content") or "",
                     "score": result.get("score"),
                     "published_date": result.get("published_date"),
                     "retrieved_content": "",
@@ -122,7 +121,7 @@ def search_case(case, location, year, api_key):
     return sources[:MAX_SOURCES], search_log
 
 
-def extract_sources(sources, case, api_key):
+def extract_sources(sources, api_key):
     if not sources:
         return sources, [], None
 
@@ -144,12 +143,18 @@ def extract_sources(sources, case, api_key):
 
     extracted = {
         item.get("url"): item
-        for item in response.get("results", [])
+        for item in (response.get("results") or [])
+        if item.get("url")
     }
 
+    failed_items = response.get("failed_results") or []
+
     failed = {
-        item.get("url"): item.get("error", "Unknown extraction error")
-        for item in response.get("failed_results", [])
+        item.get("url"): item.get(
+            "error", "Unknown extraction error"
+        )
+        for item in failed_items
+        if item.get("url")
     }
 
     for source in sources:
@@ -159,56 +164,76 @@ def extract_sources(sources, case, api_key):
             content = result.get("raw_content") or ""
 
             if content.strip():
-                source["retrieved_content"] = content[:MAX_CONTENT_LENGTH]
+                source["retrieved_content"] = (
+                    content[:MAX_CONTENT_LENGTH]
+                )
                 source["retrieval_status"] = "CONTENT_RETRIEVED"
             else:
                 source["retrieval_status"] = "EMPTY_CONTENT"
 
         elif source["url"] in failed:
             source["retrieval_status"] = "EXTRACTION_FAILED"
-            source["retrieval_error"] = failed[source["url"]]
+            source["retrieval_error"] = str(
+                failed[source["url"]]
+            )
 
         else:
-            source["retrieval_status"] = "NOT_RETURNED_BY_EXTRACTION"
+            source["retrieval_status"] = (
+                "NOT_RETURNED_BY_EXTRACTION"
+            )
             source["retrieval_error"] = (
                 "No result or failure detail returned by extraction."
             )
 
-    return sources, response.get("failed_results", []), response.get("usage")
+    return sources, failed_items, response.get("usage")
 
 
 def create_source_register(sources):
     if not sources:
-        return "No search results were returned."
+        return (
+            "No search results were returned. "
+            "Review the search terms and retry."
+        )
 
     sections = []
 
     for number, source in enumerate(sources, 1):
-        content = source["retrieved_content"]
+        content = source.get("retrieved_content") or ""
+
+        page_content = (
+            content if content
+            else (
+                "Page content was not retrieved. "
+                "Treat this as a research lead only."
+            )
+        )
 
         sections.append(
-            f"## Source {number}: {source['title']}\n\n"
+            f"## Source {number}: "
+            f"{source.get('title', 'Untitled source')}\n\n"
             f"- Direct source URL: {source['url']}\n"
             f"- Published date: "
             f"{source.get('published_date') or 'Not supplied'}\n"
             f"- Search relevance score: {source.get('score')}\n"
-            f"- Retrieval status: {source['retrieval_status']}\n"
+            f"- Retrieval status: "
+            f"{source.get('retrieval_status', 'UNKNOWN')}\n"
             f"- Retrieval error: "
             f"{source.get('retrieval_error') or 'None reported'}\n\n"
             f"### Search excerpt\n\n"
             f"{source.get('search_excerpt') or 'No excerpt returned.'}\n\n"
             f"### Retrieved page content\n\n"
-            f"{content if content else 'Page content was not retrieved. '
-            'Treat this as a research lead only.'}"
+            f"{page_content}"
         )
 
     return "\n\n---\n\n".join(sections)
 
 
-def create_dossier(case, location, year, sources, search_log,
-                   failed_results, extraction_usage):
+def create_dossier(
+    case, location, year, sources, search_log,
+    failed_results, extraction_usage
+):
     retrieved = sum(
-        item["retrieval_status"] == "CONTENT_RETRIEVED"
+        item.get("retrieval_status") == "CONTENT_RETRIEVED"
         for item in sources
     )
 
@@ -236,23 +261,19 @@ def create_dossier(case, location, year, sources, search_log,
 
 ## Important evidence warning
 
-This is an automated research collection, NOT a verified
-finding of fact.
+This is an automated research collection, NOT a verified finding of fact.
 
 Search ranking does not establish credibility.
 A search excerpt does not prove a claim.
-Retrieved page content does not automatically prove
-that a particular statement is true.
+Retrieved page content does not automatically prove that a statement is true.
 
-Official records, court documents and independent
-reporting must be inspected before publication.
-
-Allegations must remain allegations unless reliable
+Official records, court documents and independent reporting must be inspected
+before publication. Allegations must remain allegations unless reliable
 evidence establishes the relevant finding.
 
 ## Search queries used
 
-{queries}
+{queries or '- No search queries were completed.'}
 
 ## Direct source register and retrieved content
 
@@ -260,8 +281,7 @@ evidence establishes the relevant finding.
 
 ## Evidence review ledger
 
-Complete this ledger after opening and inspecting the
-original sources.
+Complete this ledger after opening and inspecting the original sources.
 
 | Claim | Source number | Exact supporting passage | Status | Independent corroboration |
 |---|---|---|---|---|
@@ -299,15 +319,11 @@ Suggested evidence statuses:
 
 ## Limitations
 
-Some websites block automated extraction.
-Some records may be removed, incomplete or paywalled.
-A failed extraction does not mean a source is false.
+Some websites block automated extraction. Some records may be removed,
+incomplete or paywalled. A failed extraction does not mean a source is false.
 
-Retrieved content may be truncated to 20,000 characters
-per source in this dossier.
-
-Human verification is mandatory before scripting
-or publishing.
+Retrieved content may be truncated to 20,000 characters per source.
+Human verification is mandatory before scripting or publishing.
 """
 
 
@@ -323,6 +339,8 @@ def main():
     args = parser.parse_args()
 
     case = args.case.strip()
+    location = args.location.strip()
+    year = args.year.strip()
 
     if not case:
         print("ERROR: Case name is required.")
@@ -337,15 +355,15 @@ def main():
 
     print("\n===== DR CRIME RESEARCH ENGINE =====")
     print(f"Case: {case}")
-    print(f"Location: {args.location or 'Not supplied'}")
-    print(f"Year: {args.year or 'Not supplied'}")
+    print(f"Location: {location or 'Not supplied'}")
+    print(f"Year: {year or 'Not supplied'}")
 
     sources, search_log = search_case(
-        case, args.location, args.year, api_key
+        case, location, year, api_key
     )
 
     sources, failed_results, extraction_usage = extract_sources(
-        sources, case, api_key
+        sources, api_key
     )
 
     LONG_DIR.mkdir(parents=True, exist_ok=True)
@@ -354,15 +372,17 @@ def main():
 
     dossier = create_dossier(
         case,
-        args.location,
-        args.year,
+        location,
+        year,
         sources,
         search_log,
         failed_results,
         extraction_usage,
     )
 
-    dossier_path = LONG_DIR / f"{filename}_research_dossier.md"
+    dossier_path = (
+        LONG_DIR / f"{filename}_research_dossier.md"
+    )
     json_path = LONG_DIR / f"{filename}_sources.json"
 
     dossier_path.write_text(dossier, encoding="utf-8")
@@ -371,8 +391,8 @@ def main():
         json.dumps(
             {
                 "case": case,
-                "location": args.location,
-                "year": args.year,
+                "location": location,
+                "year": year,
                 "search_log": search_log,
                 "extraction_usage": extraction_usage,
                 "failed_results": failed_results,
@@ -385,7 +405,7 @@ def main():
     )
 
     retrieved = sum(
-        item["retrieval_status"] == "CONTENT_RETRIEVED"
+        item.get("retrieval_status") == "CONTENT_RETRIEVED"
         for item in sources
     )
 
