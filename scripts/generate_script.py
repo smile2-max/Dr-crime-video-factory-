@@ -6,6 +6,13 @@ from datetime import datetime
 LONG = Path("output/long-form")
 SHORTS = Path("output/shorts")
 
+ALLOWED_STATUSES = {
+    "confirmed",
+    "allegation",
+    "disputed",
+    "unverified"
+}
+
 
 def ask(question, default="Not supplied"):
     value = input(question).strip()
@@ -15,23 +22,46 @@ def ask(question, default="Not supplied"):
 def collect_evidence(section):
     print(f"\n{section}")
     print("Enter one item at a time. Leave claim blank to finish.")
+
     items = []
 
     while True:
         claim = input("Claim/detail: ").strip()
+
         if not claim:
             break
 
         source = input("Source URL or publication: ").strip()
+
         if not source:
             print("Skipped: a source is required.")
             continue
 
-        note = input("Attribution/qualification (optional): ").strip()
+        publisher = ask("Publisher/author: ")
+        publication_date = ask("Publication date: ")
+
+        status = input(
+            "Evidence status "
+            "(confirmed/allegation/disputed/unverified): "
+        ).strip().lower()
+
+        if status not in ALLOWED_STATUSES:
+            print("Skipped: invalid evidence status.")
+            continue
+
+        corroborating_source = ask(
+            "Independent second source (optional): "
+        )
+
+        note = ask("Attribution/qualification: ")
 
         items.append({
             "claim": claim,
             "source": source,
+            "publisher": publisher,
+            "publication_date": publication_date,
+            "status": status,
+            "corroborating_source": corroborating_source,
             "note": note
         })
 
@@ -43,11 +73,16 @@ def format_items(items):
         return "No sourced information supplied."
 
     result = []
+
     for i, item in enumerate(items, 1):
         result.append(
             f"{i}. {item['claim']}\n"
-            f"   Qualification: {item['note'] or 'None supplied'}\n"
-            f"   Source: {item['source']}"
+            f"   Evidence status: {item['status'].upper()}\n"
+            f"   Publisher/author: {item['publisher']}\n"
+            f"   Publication date: {item['publication_date']}\n"
+            f"   Qualification: {item['note']}\n"
+            f"   Primary source: {item['source']}\n"
+            f"   Second source: {item['corroborating_source']}"
         )
 
     return "\n\n".join(result)
@@ -58,7 +93,8 @@ def narration(items):
         return "No sourced information supplied."
 
     return "\n".join(
-        f"- {item['claim']}"
+        f"- {item['claim']} "
+        f"[Evidence status: {item['status'].upper()}]"
         for item in items
     )
 
@@ -76,7 +112,8 @@ def generate():
     date = ask("Incident date: ")
 
     print("\nOPENING HOOK")
-    hook = ask("Sourced opening statement: ")
+
+    hook = ask("Opening statement: ")
     hook_source = ask("Hook source: ")
 
     if hook == "Not supplied" or hook_source == "Not supplied":
@@ -108,8 +145,9 @@ LOCATION: {location}
 DATE: {date}
 
 EDITORIAL NOTE:
-This draft uses supplied research. It is not
-independently fact-checked.
+This draft uses research supplied by the user.
+Sources and claims have not been independently
+verified by this program.
 
 1. OPENING HOOK
 
@@ -130,7 +168,7 @@ HOOK SOURCE:
 
 {narration(investigation)}
 
-5. THE OUTCOME
+5. THE LEGAL OUTCOME / CURRENT STATUS
 
 {narration(outcome)}
 
@@ -138,7 +176,8 @@ HOOK SOURCE:
 
 {format_items(allegations)}
 
-Never present allegations as established facts.
+Allegations must never be presented as established facts.
+Disputed claims must remain clearly identified.
 
 7. UNANSWERED QUESTIONS
 
@@ -147,42 +186,51 @@ Never present allegations as established facts.
 8. CONCLUSION
 
 The available evidence establishes only what
-the cited sources support. Important unanswered
-questions should remain clearly identified.
+the cited sources support. Unanswered questions
+and conflicting accounts must remain identified.
 
-RESEARCH SOURCES
+RESEARCH SOURCE REGISTER
 
 {format_items(all_items)}
 
-EDITORIAL CHECK:
-- Verify every factual claim.
-- Check names, dates and locations.
-- Attribute allegations correctly.
-- Acknowledge conflicting evidence.
-- Do not invent dialogue, motives or events.
-- Avoid unnecessary graphic details.
-- Preserve uncertainty.
+EDITORIAL FACT-CHECK CHECKLIST:
+
+[ ] Open and read every cited source.
+[ ] Confirm that each source supports its claim.
+[ ] Check names, dates and locations.
+[ ] Check publication dates and source credibility.
+[ ] Seek independent corroboration for important claims.
+[ ] Attribute allegations correctly.
+[ ] Check court records for legal outcomes where available.
+[ ] Acknowledge conflicting evidence.
+[ ] Do not invent dialogue, motives or events.
+[ ] Avoid unnecessary graphic details.
+[ ] Preserve uncertainty.
+[ ] Confirm that no test data remains.
 
 Generated: {datetime.now().date()}
 
-This is a research-organizing draft, not
-independently fact-checked narration.
+This is a research-organizing draft.
+It is not independently fact-checked narration.
 """
 
     short_items = (
-        background[:1] + timeline[:3]
-        + investigation[:1] + outcome[:1]
+        background[:1]
+        + timeline[:3]
+        + investigation[:1]
+        + outcome[:1]
     )
 
     short_script = f"""
-DR CRIME — YOUTUBE SHORT
+DR CRIME — YOUTUBE SHORT DRAFT
 
 CASE: {title}
 
-HOOK:
+OPENING HOOK:
+
 {hook}
 
-BACKGROUND AND KEY EVENTS:
+KEY BACKGROUND AND EVENTS:
 
 {narration(short_items)}
 
@@ -193,26 +241,32 @@ WHAT REMAINS UNKNOWN?
 FOLLOW DR CRIME FOR MORE
 TRUE CRIME DOCUMENTARIES.
 
-SOURCES:
+SOURCE REGISTER:
 
 {format_items(short_items)}
 
-Verify every claim before publishing.
-Preserve attribution and important context.
+BEFORE PUBLISHING:
+
+- Verify every factual claim.
+- Check that sources support the narration.
+- Preserve allegations and uncertainty.
+- Do not present disputed claims as facts.
+- Remove test information.
+
+This is a draft, not verified narration.
 """
 
-    (LONG / f"{filename}_documentary.txt").write_text(
-        long_script, encoding="utf-8"
-    )
+    long_path = LONG / f"{filename}_documentary.txt"
+    short_path = SHORTS / f"{filename}_short.txt"
 
-    (SHORTS / f"{filename}_short.txt").write_text(
-        short_script, encoding="utf-8"
-    )
+    long_path.write_text(long_script, encoding="utf-8")
+    short_path.write_text(short_script, encoding="utf-8")
 
     print("\nSUCCESS!")
-    print("Long-form documentary created.")
-    print("YouTube Shorts draft created.")
-    print("Remember: the program does not independently verify facts.")
+    print(f"Long-form draft: {long_path}")
+    print(f"Shorts draft: {short_path}")
+    print("Research details and evidence statuses recorded.")
+    print("Human fact-checking is still required.")
 
 
 if __name__ == "__main__":
