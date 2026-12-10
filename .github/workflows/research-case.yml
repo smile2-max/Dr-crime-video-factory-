@@ -72,7 +72,7 @@ jobs:
           sources = Path("output/long-form") / f"{filename}_sources.json"
 
           for path in (dossier, sources):
-              if not path.is_file() or path.stat().st_size == 0:
+              if not path.is_file()  path.stat().st_size == 0:
                   raise SystemExit(f"Missing or empty output: {path}")
               print(f"Verified: {path}")
 
