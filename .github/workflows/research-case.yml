@@ -1,19 +1,4 @@
-
-name: Dr Crime Automated Case Research
-
-on:
-  workflow_dispatch:
-    inputs:
-      case_title:
-        description: "Name of the true crime case"
-        required: true
-        type: string
-      location:
-        description: "Country, city or location"
-        required: false
-        type: string
-      year:
-        description: "Approximate year of the case"
+description: "Approximate year of the case"
         required: false
         type: string
 
@@ -43,48 +28,5 @@ jobs:
           fi
           echo "Tavily API secret is available."
 
-      - name: Run Dr Crime research engine
-        env:
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
-          CASE_TITLE: ${{ inputs.case_title }}
-          CASE_LOCATION: ${{ inputs.location }}
-          CASE_YEAR: ${{ inputs.year }}
-        run: |
-          python scripts/research_case.py \
-            --case "$CASE_TITLE" \
-            --location "$CASE_LOCATION" \
-            --year "$CASE_YEAR"
-
-      - name: Verify research output
-        env:
-          CASE_TITLE: ${{ inputs.case_title }}
-        run: |
-          python - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          case = os.environ["CASE_TITLE"]
-          filename = re.sub(r"[^A-Za-z0-9_-]+", "_", case)
-          filename = filename.strip("_") or "dr_crime_case"
-
-          dossier = Path("output/long-form") / f"{filename}_research_dossier.md"
-          sources = Path("output/long-form") / f"{filename}_sources.json"
-
-          for path in (dossier, sources):
-              if not path.is_file()  path.stat().st_size == 0:
-                  raise SystemExit(f"Missing or empty output: {path}")
-              print(f"Verified: {path}")
-
-          print("Research output verification passed.")
-          PY
-
-      - name: Save research package
-        uses: actions/upload-artifact@v4
-        with:
-          name: dr-crime-research-${{ github.run_number }}
-          path: |
-            output/long-form/*_research_dossier.md
-            output/long-form/*_sources.json
-          if-no-files-found: error
-          retention-days: 30
+      - : Run Dr Crime research engine
+        env
