@@ -1,4 +1,3 @@
-
 import argparse
 import json
 import re
@@ -52,6 +51,17 @@ def build_review(data, input_path):
         "Do not mark a claim confirmed merely because a source states it.",
         "Record exact passages, attribution and contradictions.",
         "Seek independent corroboration for important claims.",
+        "Leave approval set to false until your review is complete.",
+        "",
+        "## HUMAN REVIEW FIELDS",
+        "",
+        "For each source, complete the matching fields in the JSON review file.",
+        "source_inspected must be true only after opening and reading the original source.",
+        "reviewer_decision must be exactly approved or rejected.",
+        "approved_for_script must be true only when reviewer_decision is approved.",
+        "Use evidence_status: confirmed, allegation, disputed, or unverified.",
+        "Allegations and disputed claims require a clear qualification.",
+        "Unverified claims cannot enter scripts, even if approval is attempted.",
         "",
         "## SOURCE-BY-SOURCE REVIEW",
         "",
@@ -91,12 +101,18 @@ def build_review(data, input_path):
             "",
             "- Exact claim supported by this source:",
             "- Exact supporting passage:",
-            "- Who made the statement:",
-            "- Evidence status:",
+            "- Who made the statement / origin:",
+            "- Evidence status (confirmed/allegation/disputed/unverified):",
+            "- Was the original source inspected? (yes/no):",
             "- Independent corroborating source:",
             "- Contradictory evidence or limitations:",
+            "- Qualification required for allegation/disputed claim:",
             "- Reviewer notes:",
-            "- Approved for script: NO",
+            "- Reviewer decision (approved/rejected):",
+            "- Approved for script (true/false):",
+            "",
+            "JSON fields for this source are in the matching source record.",
+            "All approval fields start blank/false and require manual completion.",
             "",
             "---",
             "",
@@ -115,9 +131,12 @@ def build_review(data, input_path):
                 "exact_passage": "",
                 "speaker_or_origin": "",
                 "evidence_status": "unreviewed",
+                "source_inspected": False,
                 "independent_corroboration": "",
                 "contradictions_or_limitations": "",
+                "qualification": "",
                 "reviewer_notes": "",
+                "reviewer_decision": "",
                 "approved_for_script": False
             }
         })
@@ -131,11 +150,16 @@ def build_review(data, input_path):
         "No claim is approved automatically.",
         "Only claims matched to exact passages and explicitly approved",
         "by a human reviewer may enter the script-writing stage.",
-        "Allegations and disputed claims must remain labelled as such.",
+        "The original source must be inspected.",
+        "Allegations must retain attribution and a clear qualification.",
+        "Disputed claims must be identified as disputed and qualified.",
+        "Unverified claims are excluded from scripts.",
+        "A rejected, incomplete or invalid record is not eligible.",
         "",
     ])
 
     review_json = {
+        "schema_version": 2,
         "case": case,
         "location": data.get("location", ""),
         "year": data.get("year", ""),
@@ -190,6 +214,7 @@ def main():
     print(f"Sources imported: {len(review_json['sources'])}")
     print(f"Markdown worksheet: {markdown_path}")
     print(f"Structured review: {json_path}")
+    print("All claims remain unapproved until human review.")
     print("No claims were automatically verified or approved.")
 
 
