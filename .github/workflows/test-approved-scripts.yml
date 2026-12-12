@@ -1,0 +1,29 @@
+name: Test Dr Crime Approved Scripts
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/source-backed-script-builder
+    paths:
+      - "scripts/generate_approved_scripts.py"
+      - "tests/test_approved_scripts.py"
+      - ".github/workflows/test-approved-scripts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run approval safety tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
